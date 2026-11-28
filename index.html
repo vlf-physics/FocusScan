@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaussian Beam Focusing</title>
+<style>
+  :root { color-scheme: light; --ink:#18324d; --muted:#6e8297; --line:#dbe5ee; --blue:#2869a7; --blue2:#74b8ee; --bg:#f5f8fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; padding:28px; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1100px; margin:0 auto; }
+  header { margin:0 0 20px; }
+  h1 { margin:0 0 5px; font-size:clamp(22px,3vw,30px); letter-spacing:-.03em; }
+  .subtitle { margin:0; color:var(--muted); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:18px; box-shadow:0 8px 28px #16324d0a; }
+  .diagram-card { padding:12px 18px 4px; overflow:hidden; }
+  svg { display:block; width:100%; height:auto; }
+  .controls { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+  .control { padding:17px 19px 15px; }
+  .control-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:7px; }
+  label { font-weight:650; }
+  output { color:var(--blue); font-variant-numeric:tabular-nums; font-weight:700; white-space:nowrap; }
+  input[type=range] { width:100%; accent-color:var(--blue); cursor:pointer; margin:8px 0; }
+  .range-ends { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; }
+  .bottom { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+  .readouts { padding:17px 19px; display:grid; grid-template-columns:1fr 1fr; gap:12px; align-content:center; }
+  .metric-label { color:var(--muted); font-size:12px; }
+  .metric { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .spot-card { min-height:150px; padding:12px 18px; display:grid; grid-template-columns:1fr 150px; align-items:center; }
+  .spot-title { font-weight:650; }
+  .spot-note { color:var(--muted); font-size:12px; margin-top:2px; }
+  #spotSvg { width:145px; height:120px; }
+  .physics { color:var(--muted); font-size:12px; text-align:center; margin:14px 0 0; }
+  @media (max-width:700px) {
+    body { padding:16px 12px 24px; }
+    .controls,.bottom { grid-template-columns:1fr; }
+    .diagram-card { padding:8px 5px 2px; }
+    .spot-card { grid-template-columns:1fr 130px; }
+    #spotSvg { width:125px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Gaussian Beam Focusing</h1>
+    <p class="subtitle">Adjust the convergence and emittance, then observe the beam spot at the screen.</p>
+  </header>
+
+  <section class="card diagram-card" aria-label="Transverse beam envelope">
+    <svg id="beamSvg" viewBox="0 0 960 350" role="img" aria-label="Focusing system, beam envelope, and screen halfway along the beamline">
+      <defs>
+        <linearGradient id="beamFill" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#6fb5eb" stop-opacity=".20"/>
+          <stop offset=".55" stop-color="#6fb5eb" stop-opacity=".12"/>
+          <stop offset="1" stop-color="#6fb5eb" stop-opacity=".18"/>
+        </linearGradient>
+      </defs>
+      <line x1="84" y1="175" x2="928" y2="175" stroke="#d9e3ec" stroke-width="1.3" stroke-dasharray="4 7"/>
+      <path id="beamArea" fill="url(#beamFill)"/>
+      <path id="upper" fill="none" stroke="#2869a7" stroke-width="3" stroke-linecap="round"/>
+      <path id="lower" fill="none" stroke="#2869a7" stroke-width="3" stroke-linecap="round"/>
+      <rect x="34" y="117" width="50" height="116" rx="5" fill="#26445f"/>
+      <rect x="43" y="127" width="32" height="96" rx="2" fill="#355b7c"/>
+      <line id="screen" x1="506" y1="65" x2="506" y2="285" stroke="#d28b36" stroke-width="3"/>
+      <rect id="screenCap" x="500" y="65" width="12" height="12" rx="3" fill="#d28b36"/>
+      <text x="58" y="258" text-anchor="middle" fill="#6e8297" font-size="13">Focusing system</text>
+      <text id="screenLabel" x="506" y="310" text-anchor="middle" fill="#9a641f" font-size="13" font-weight="600">Screen · L/2</text>
+      <rect x="100" y="22" width="210" height="31" rx="15.5" fill="#eef5fb"/>
+      <text x="205" y="42" text-anchor="middle" fill="#45647f" font-size="13" font-weight="600">Fixed exit size: σ₀ = 0.50 mm</text>
+      <text x="900" y="325" text-anchor="end" fill="#9aabba" font-size="12">beam direction →</text>
+    </svg>
+  </section>
+
+  <section class="controls" aria-label="Beam controls">
+    <div class="card control">
+      <div class="control-head">
+        <label for="convergence">Convergence at the system exit</label>
+        <output id="convValue" for="convergence">0.60 mrad</output>
+      </div>
+      <input id="convergence" type="range" min="0.05" max="1.20" step="0.01" value="0.60">
+      <div class="range-ends"><span>low</span><span>high</span></div>
+    </div>
+    <div class="card control">
+      <div class="control-head">
+        <label for="emittance">RMS emittance ε</label>
+        <output id="emitValue" for="emittance">0.045 mm·mrad</output>
+      </div>
+      <input id="emittance" type="range" min="0.010" max="0.120" step="0.001" value="0.045">
+      <div class="range-ends"><span>low</span><span>high</span></div>
+    </div>
+  </section>
+
+  <section class="bottom">
+    <div class="card readouts" aria-live="polite">
+      <div><div class="metric-label">RMS size at screen</div><div class="metric" id="screenSize">—</div></div>
+      <div><div class="metric-label">RMS waist size</div><div class="metric" id="waistSize">—</div></div>
+      <div><div class="metric-label">Screen position</div><div class="metric">0.80 m</div></div>
+      <div><div class="metric-label">Waist position</div><div class="metric" id="waistPosition">—</div></div>
+    </div>
+    <div class="card spot-card">
+      <div>
+        <div class="spot-title">Measured spot</div>
+        <div class="spot-note">Circle diameter 2σ<br>enlarged ×2.6 for visibility</div>
+      </div>
+      <svg id="spotSvg" viewBox="0 0 180 140" role="img" aria-label="Beam spot size at screen">
+        <circle cx="90" cy="70" r="58" fill="none" stroke="#e5edf4" stroke-width="1" stroke-dasharray="3 5"/>
+        <circle id="spot" cx="90" cy="70" r="10" fill="#6fb5eb" fill-opacity=".55" stroke="#2869a7" stroke-width="2"/>
+      </svg>
+    </div>
+  </section>
+  <p class="physics">RMS drift model: σ²(s) = σ₀² − 2σ₀ c s + [c² + (ε/σ₀)²]s²</p>
+</main>
+<script>
+(() => {
+  const sigma0 = 0.50;      // mm rms, fixed at the exit of the focusing system
+  const length = 1.60;      // m from system to end of display
+  const screenS = length / 2;
+  const plot = {x0:84, x1:928, cy:175, pxPerMm:46};
+  const conv = document.getElementById('convergence');
+  const emit = document.getElementById('emittance');
+  const fmt = (n, digits=2) => n.toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:digits});
+
+  function sigmaAt(s, c, eps) {
+    // s in m; c in mrad (= mm/m); eps in mm·mrad
+    const variance = sigma0*sigma0 - 2*sigma0*c*s + (c*c + (eps/sigma0)**2)*s*s;
+    return Math.sqrt(Math.max(0, variance));
+  }
+
+  function update() {
+    const c = Number(conv.value);
+    const eps = Number(emit.value);
+    document.getElementById('convValue').textContent = `${fmt(c,2)} mrad`;
+    document.getElementById('emitValue').textContent = `${fmt(eps,3)} mm·mrad`;
+
+    const upper = [], lower = [];
+    const n = 120;
+    for (let i=0; i<=n; i++) {
+      const s = length*i/n;
+      const x = plot.x0 + (plot.x1-plot.x0)*i/n;
+      const sig = sigmaAt(s,c,eps)*plot.pxPerMm;
+      upper.push([x, plot.cy-sig]);
+      lower.push([x, plot.cy+sig]);
+    }
+    const path = pts => pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
+    document.getElementById('upper').setAttribute('d', path(upper));
+    document.getElementById('lower').setAttribute('d', path(lower));
+    const area = `${path(upper)} ${lower.slice().reverse().map(p=>`L${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ')} Z`;
+    document.getElementById('beamArea').setAttribute('d', area);
+
+    const screenX = plot.x0 + (plot.x1-plot.x0)/2;
+    document.getElementById('screen').setAttribute('x1',screenX);
+    document.getElementById('screen').setAttribute('x2',screenX);
+    document.getElementById('screenCap').setAttribute('x',screenX-6);
+    document.getElementById('screenLabel').setAttribute('x',screenX);
+
+    const sigScreen = sigmaAt(screenS,c,eps);
+    const A = c*c + (eps/sigma0)**2;
+    const waistS = sigma0*c/A;
+    const waistSigma = eps/Math.sqrt(A);
+    document.getElementById('screenSize').textContent = `${fmt(sigScreen,3)} mm`;
+    document.getElementById('waistSize').textContent = `${fmt(waistSigma,3)} mm`;
+    document.getElementById('waistPosition').textContent = `${fmt(waistS,2)} m`;
+    // Inset uses a stated 2.6x magnification relative to the transverse scale in the beam diagram.
+    const spotR = Math.max(1.2, sigScreen*plot.pxPerMm*2.6);
+    document.getElementById('spot').setAttribute('r',Math.min(65,spotR));
+  }
+  conv.addEventListener('input', update);
+  emit.addEventListener('input', update);
+  update();
+})();
+</script>
+</body>
+</html>
